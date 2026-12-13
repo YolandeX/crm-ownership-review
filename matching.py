@@ -92,7 +92,7 @@ def parent_options(web, rows):
         kind = str(raw.get("account_type") or raw.get("type") or raw.get("kind") or "")
         company = bool(set(norm(kind).split()) & {"parent", "corporate", "company", "operator", "chain", "group"})
         facility = norm(kind) in {"facility", "community", "location", "site"}
-        brand = "bellhaven" in norm(a["name"]).replace(" ", "")
+        brand = "northlake" in norm(a["name"]).replace(" ", "")
         if not (linked or company or brand):
             continue
         current = [b for b in linked if norm(b["status"]) != "inactive" and
@@ -146,14 +146,7 @@ def build(web, rows, parent_id):
         if isinstance(care_sample, list):
             new[m["care"]] = w["care"]
         elif isinstance(care_sample, str) and "care" in m:
-            # Translate single website offerings into observed CRM categories.
-            crm_labels = {"Short-Term Rehabilitation & Nursing": "Skilled Nursing",
-                          "Memory Support": "Memory Care",
-                          "Assisted Living": "Assisted Living"}
-            if m["care"] == "care_type" and len(w["care"]) == 1:
-                new[m["care"]] = crm_labels.get(w["care"][0], w["care"][0])
-            else:
-                new[m["care"]] = ", ".join(w["care"])
+            new[m["care"]] = ", ".join(w["care"])
         if "facility" in types:
             type_key = next(k for k in ("type","account_type")
                             if any(str(r.get(k,"")).lower()=="facility" for r in rows))
@@ -207,7 +200,7 @@ def build(web, rows, parent_id):
                 add("Investigate", "Possible duplicate or shared address. No automatic deactivation.", w,other,refs=[a])
     for a in eligible:
         if under(a) and a["id"] not in held:
-            note = "Not found in current Bellhaven listings. Verify ownership before reassignment."
+            note = "Not found in current Northlake listings. Verify ownership before reassignment."
             if a["status"] == "Needs Review" or note in (a["note"] or ""):
                 add("Flagged", "Already flagged for investigation.", a=a)
             else:

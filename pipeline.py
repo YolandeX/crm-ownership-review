@@ -182,6 +182,6 @@ def resume_link(db, token, item, m):
 
 
 if __name__ == "__main__":
-    token = os.environ["BELLHAVEN_TOKEN"].strip()
+    token = "local-demo"
     result = scan(token, db_for(token))
     print(result["stamp"], result["locations"], "locations,",result["accounts"],"accounts")

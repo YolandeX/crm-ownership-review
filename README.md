@@ -1,29 +1,64 @@
-# Bellhaven | Ownership review
+# CRM Ownership Review
 
-This local app compares public Bellhaven locations with one sandbox. A scan only reads remote data. The reviewer decides which changes to apply. The program stores the scan and decisions in a separate SQLite database per token under `local/`.
+**Yolande Xia** · Business analytics · Python, Streamlit, SQLite, Beautiful Soup
 
-## Run
+When a facility changes hands, sales needs the new owner and billing may still need the old account. This project turns differences between a facility directory and CRM records into decisions a reviewer can inspect.
 
-Use Python 3.11 or 3.12. On macOS open Terminal in this directory and run `bash start.sh`. On other platforms create a virtual environment, install `pip install -r requirements.txt` and run `python -m streamlit run app.py --server.address 127.0.0.1`. Enter the sandbox token in the sidebar or supply BELLHAVEN_TOKEN through the environment. It belongs outside the code and recordings.
+**Try it locally.** The nine fictional locations and thirteen CRM accounts are included. No API key or external CRM is needed.
 
-1. Choose **Run read-only scan**. On the first scan check the company and ID under **Confirm Bellhaven parent** against the CRM browser. Compare child counts and example sites, then choose **Confirm parent & build queue**. This choice is local and can be changed using **Review parent again**. Check the count and field mapping under **All findings**. Confirm that the directory and homepage agree with the total found.
-2. Examine evidence for each proposal. Compare street number, street name, city, state, postal code, ownership and billing. The **CRM at scan** column records the prior snapshot. Review **Investigate** separately. An unresolved row has no write button.
-3. Start the recording before making the decisions you plan to show. Reject an unsupported proposal. Approve a supported change only after reading the payload. Refresh the separate CRM browser to show the change.
-4. Scan again after related changes or a new account, and before final delivery. Review the decision log and all residual flags. Export a private snapshot if needed. Do not put local data or tokens in the submitted source archive.
+## Two accounts, two different decisions
 
-## Design and limits
+| Facility | Lifetime revenue | Open receivables | Proposed action |
+| --- | ---: | ---: | --- |
+| Harbor Court | $18,000 | $0 | Change the parent on the existing account |
+| Pine Lodge | $18,000 | $1,200 | Create a successor and link it from the original account |
 
-- **sources.py** discovers detail URLs on the homepage and follows the paginated directory. It deduplicates URLs, compares the count with the homepage, and captures all care badges. It stops on incomplete pages. A static HTML redesign may need a parser change. CRM GET requests page through all accounts in groups of 50, with detail lookups when billing fields are missing.
-- **matching.py** compares every eligible account across parents, including unbranded facilities. It normalizes address abbreviations and punctuation. A strong match requires street and state agreement plus city or ZIP. A fuzzy candidate requires the same street number, city, state and ZIP with a street similarity of at least 0.86. This heuristic requires human judgment. A name or city alone cannot establish identity. A weak candidate is shown alongside proposed creation. Reject creation if it would duplicate a facility.
-- Parent candidates come from CRM parent links and corporate types. The reviewer compares each candidate's ID, name, address, child count and website matches. A prior operator can have matching sites. The scan reuses a locally confirmed choice only while its ID, normalized name and eligibility remain valid. A scheduled job stops for review if that check fails. Corporate records are excluded from facility matching.
-- A shared candidate across locations requires investigation. Among comparable candidates, the existing Bellhaven relationship, current name and protected billing history inform the suggested survivor. IDs break remaining ties deterministically. Same-address services may be separate businesses. Check both before deactivating a copy. Only the losing account gets duplicate_of_account and Inactive. Ambiguous cases remain open for investigation.
-- A missing website entry is grounds for Needs Review with an appended note. It does not establish a transfer. Website care offerings are evidence and may populate new records when the CRM exposes a recognizable care format. Existing care fields are left for review because the CRM vocabulary may differ.
-- **pipeline.py** checks live account values against the reviewed snapshot. A direct reparent is allowed only if the billing rule permits it. Positive lifetime revenue together with positive outstanding AR triggers CHOW. Create under the correct parent, verify the returned account, then update only chow_current_account on the old record. Missing or invalid billing values block reassignment. No balances are transferred.
-- The proposal fingerprint includes source evidence, old account, action, proposed payload, related IDs and parent. SQLite records both approvals and rejections. An identical decision stays off the queue across restarts. Material changes can generate a new proposal. Keep the same local directory and token. Do not run multiple reviewers concurrently.
-- A failed or uncertain write is held in **Decision log**. Inspect the CRM before reconciling the log. If a CHOW successor has a known ID, verify and finish the link without another POST. Never retry creation blindly. Without a confirmed new ID, identify any created account in the CRM first. Multi-request writes are not atomic.
-- **crontab.example** supplies an optional daily schedule. Run the app once before scheduling and set the absolute paths. Store the environment file outside the project with owner-only permissions. The job saves a fresh scan, never a CRM change. Scheduling does not need to be enabled for this exercise.
-- **app.py** renders the queue, evidence, scan findings, and audit trail. All writes require a specific button action. The app is designed for one reviewer on localhost.
+The second case preserves the original billing relationship. The reviewer can see the proposed fields before either action runs.
 
-## Before submitting
+## Run the demo
 
-The public API docs do not specify complete request or response schemas. The code recognizes common field names and stops on missing required mappings. Confirm the actual mapping, accepted create fields, successful readbacks and unresolved cases in your own sandbox. Report only observed outcomes, including failures and actual time. This source package contains no completed run or CRM results.
+Use Python 3.11 or 3.12. From the repository root on macOS or Linux:
+
+```bash
+bash start.sh
+```
+
+Alternatively, create and activate a virtual environment, then run:
+
+```bash
+python -m pip install -r requirements.txt
+python -m streamlit run app.py --server.address 127.0.0.1
+```
+
+1. Click **Run read-only scan**, select **Northlake Senior Living** (ID N) and confirm the parent.
+2. Open **Pine Lodge**. Check the two billing fields, approve the successor and inspect the current accounts in the sidebar.
+3. Open **Willow House**. The mailing address is a PO box, but the name and local geography agree. Reject the new account proposal to avoid a possible duplicate.
+4. Scan again and check the decision log. Identical decisions should stay out of the pending queue.
+
+## How it works
+
+```mermaid
+flowchart TD
+ A[HTML directory] --> C[Normalize and compare]
+ B[Local CRM] --> C
+ C --> D[Review evidence]
+ D -->|Approve| E[Write and verify]
+ D -->|Reject| F[SQLite decision log]
+ E --> F
+ E --> B
+```
+
+- **sources.py** parses the HTML fixture and simulates account creation and updates against a local JSON store.
+- **matching.py** normalizes address abbreviations and compares street, city, state and ZIP. Near street matches require the same number, city, state and ZIP and a similarity ratio of at least 0.86. This is a heuristic, not a measured probability.
+- **pipeline.py** checks for stale records, tracks decisions by proposal fingerprint and records the successor ID before attempting the second ownership write.
+- **app.py** presents the queue, evidence, unresolved cases and decision history. **crontab.example** shows an optional daily read-only scan after initial setup.
+
+## Scope and limitations
+
+This is a portfolio adaptation of an analyst exercise. The original workflow used a paginated website and a CRM sandbox. This edition replaces both with fictional local fixtures and models the same review decisions. It does not demonstrate live API authentication, network reliability or production scale.
+
+Shared addresses can represent distinct facilities. Missing directory entries are flagged for review. A rejected creation does not verify the existing mailing address. A next step would compare phone numbers and administrator records before proposing duplicate handling.
+
+Use one reviewer at a time. Local changes persist under `local/`. To start fresh, stop the app and move that directory outside the repository. Keep it if you want to preserve your work.
+
+I used ChatGPT for implementation, debugging and review of matching logic. I directed the workflow and reviewed proposed account changes during the original exercise.

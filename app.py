@@ -1,19 +1,16 @@
 import json
-import os
 import streamlit as st
+from sources import accounts
 from pipeline import db_for, latest, history, approve, reject, resume_link, read_inputs, remembered, save_scan
 from matching import digest
 
-st.set_page_config(page_title="Bellhaven | Ownership review", page_icon="🏡", layout="wide")
-st.caption("BELLHAVEN SENIOR LIVING   /   SALES OPERATIONS")
+st.set_page_config(page_title="Northlake | Ownership review", page_icon="🏡", layout="wide")
+st.caption("NORTHLAKE SENIOR LIVING   /   SALES OPERATIONS")
 st.title("Ownership review")
-token = os.getenv("BELLHAVEN_TOKEN", "").strip()
-if not token:
-    token = st.sidebar.text_input("Personal CRM token", type="password",
-                                  help="Paste the token only, without the Bearer prefix.").strip()
-if not token:
-    st.info("Paste your personal CRM token in the sidebar, then select Run read-only scan.")
-    st.stop()
+st.caption("Interactive demo · Synthetic data · Changes stay on this computer")
+token = "local-demo"
+with st.sidebar.expander("Browse current CRM"):
+    st.dataframe(accounts(token), hide_index=True)
 db = db_for(token)
 scope = digest(token)[:20]
 if st.session_state.get("active_workspace") != scope:
@@ -40,9 +37,9 @@ if run_scan or change_parent:
 if "parent_review" in st.session_state:
     inputs = st.session_state["parent_review"]
     opts = inputs["options"]
-    st.subheader("Confirm Bellhaven parent")
+    st.subheader("Confirm Northlake parent")
     st.caption(f'{len(inputs["web"])} website locations · {len(inputs["rows"])} CRM accounts · Read only')
-    st.write("Compare the company name and ID with the CRM browser. Linked counts all child accounts. "
+    st.write("Compare the company name and ID with the sidebar CRM viewer. Linked counts all child accounts. "
              "Site matches counts distinct website locations with a matching street, state and city or ZIP. "
              "A former owner can also have matching locations.")
     if inputs["unresolved"]:
@@ -53,14 +50,14 @@ if "parent_review" in st.session_state:
                        "Type":o["role"],"Linked":o["children"],"Site matches":o["hits"]}
                       for o in candidates.values()],hide_index=True,use_container_width=True)
     else:
-        st.warning("No eligible corporate record found. Check these names, record types and parent IDs in the CRM browser.")
+        st.warning("No eligible corporate record found. Check these names, record types and parent IDs in the sidebar CRM viewer.")
     with st.expander("Parent diagnostics",expanded=not bool(candidates)):
         st.write("CRM fields",sorted(set().union(*(a.keys() for a in inputs["rows"]))))
         st.dataframe([{"Name":str(o["name"]),"ID":str(o["id"]),"Status":str(o["status"]),
                        "Type":o["role"],"Linked":o["children"],"Site matches":o["hits"],
                        "Eligible":o["eligible"],"Address":o["address"]} for o in opts],hide_index=True)
     if candidates:
-        selected = st.selectbox("Bellhaven corporate account",list(candidates),index=None,
+        selected = st.selectbox("Northlake corporate account",list(candidates),index=None,
                                 placeholder="Select a verified company ID",
                                 format_func=lambda k: f'{candidates[k]["name"]} · {k}',
                                 key="parent_"+scope)
@@ -85,7 +82,7 @@ if not r:
     st.info("Run the first scan from the sidebar. You will see proposed changes before any writes.")
     st.stop()
 st.sidebar.caption("Last scan in UTC  ·  " + r["stamp"])
-st.sidebar.write(r.get("parent_name","Bellhaven parent ID"))
+st.sidebar.write(r.get("parent_name","Northlake parent ID"))
 st.sidebar.code(str(r["parent"]))
 st.sidebar.caption("Only Approve & write and the explicit CHOW recovery button can change CRM data.")
 if msg := st.session_state.pop("result",None):
@@ -96,7 +93,7 @@ manual = [p for p in r["items"] if p["kind"] == "Investigate"]
 issues = [j for j in journal.values() if j["state"] in ("Applying","Created","Check CRM")]
 if issues:
     st.warning("Unverified writes in Decision log. Inspect the CRM before continuing.")
-for col, label, num in zip(st.columns(4),["Public locations","CRM accounts at scan","Awaiting decision","Investigate"],
+for col, label, num in zip(st.columns(4),["Directory locations","CRM accounts at scan","Awaiting decision","Investigate"],
                            [r["locations"],r["accounts"],len(pending),len(manual)]):
     col.metric(label,num)
 queue, audit, log = st.tabs(["Review queue","All findings","Decision log"])
@@ -106,10 +103,7 @@ def evidence(p):
     site, old = p["site"], p["old"]
     st.subheader(p["title"])
     st.write(p["reason"])
-    if site:
-        st.link_button("View website evidence",site["source"])
-    else:
-        st.link_button("View directory","https://analyst-assessment-production.up.railway.app/communities")
+    st.caption("Source: " + (site["source"] if site else "No matching directory entry"))
     def show(v):
         return "—" if v is None else ", ".join(map(str,v)) if isinstance(v,list) else str(v)
     fields = ("name","street","city","state","zip","care","parent_id","id","status",
@@ -158,7 +152,7 @@ with queue:
                     st.session_state["result"]="Rejected locally · " + p["title"]
                 st.rerun()
             except Exception as exc:
-                st.error(str(exc) + " Check the account in the CRM browser and reload the app before continuing.")
+                st.error(str(exc) + " Check the account in the sidebar CRM viewer and reload the app before continuing.")
 with audit:
     st.caption("Snapshot at scan time. Rescan after approvals to refresh these rows.")
     st.json(r["mapping"],expanded=False)
