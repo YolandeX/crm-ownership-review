@@ -1,0 +1,4 @@
+# Daily at 07:00 in the scheduler's local time. Replace both paths.
+# The protected environment file sets and exports BELLHAVEN_TOKEN.
+# Use the same project directory and user as the review app.
+0 7 * * * cd /absolute/path/Bellhaven && . /absolute/private/bellhaven.env && .venv/bin/python pipeline.py >> local/daily.log 2>&1
